@@ -6,6 +6,7 @@ allowBuilds:
   better-sqlite3: true
   esbuild: true
   msw: true
+  protobufjs: true
   sharp: true
 
 minimumReleaseAge: 0

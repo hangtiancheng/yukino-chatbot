@@ -36,24 +36,11 @@ export interface JwtConfig {
 	key: string;
 }
 
-export interface RagConfig {
-	embedding_model: string;
-	docs_dir: string;
-	base_url: string;
-	api_key: string;
-}
-
-export interface OpenaiConfig {
-	mode_name: string;
-}
-
 export interface Config {
 	app: AppConfig;
 	redis: RedisConfig;
 	mysql: MysqlConfig;
 	jwt: JwtConfig;
-	rag: RagConfig;
-	openai: OpenaiConfig;
 }
 
 const config: Config = {
@@ -85,15 +72,6 @@ const config: Config = {
 		issuer: process.env.JWT_ISSUER || "yukino-chatbot",
 		subject: process.env.JWT_SUBJECT || "yukino-chatbot",
 		key: process.env.JWT_KEY || "yukino-chatbot",
-	},
-	rag: {
-		embedding_model: process.env.EMBEDDING_MODEL || "nomic-embed-text",
-		docs_dir: process.env.DOCS_DIR || "./docs",
-		base_url: process.env.EMBEDDING_BASE_URL || "",
-		api_key: process.env.EMBEDDING_API_KEY || "",
-	},
-	openai: {
-		mode_name: process.env.OPENAI_MODE_NAME || "qwen3",
 	},
 };
 

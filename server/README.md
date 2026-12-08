@@ -1,19 +1,18 @@
 # server
 
 The **backend** of [`yukino-chatbot`](../..) — a full-stack AI chat application
-with RAG-powered knowledge-base Q&A. A Koa 3 API server with LangChain for AI,
+with RAG-powered knowledge-base Q&A. A Koa 3 API server with the Yukino SDK for chat,
 MySQL (Knex) for persistence, and Redis with an in-process LRU fallback for caching.
 
 ## Highlights
 
 - **Streaming SSE responses** — token-by-token delivery to the client.
-- **RAG pipeline** — document chunking, embedding, and `MemoryVectorStore`
-  retrieval over a private knowledge base, exposed through the `openai-rag` model.
+- **RAG pipeline** — document chunking, embedding, and cosine similarity search
+  over each user's knowledge base, exposed through the `openai-rag` model.
 - **JWT auth** — email registration/login; each user keeps isolated sessions.
 - **Resilient caching** — Redis preferred, automatic in-process LRU fallback so
   the server runs with zero external dependencies.
-- **OpenAI-compatible endpoints** — both chat and embedding models are configured
-  via `baseURL`, so any compatible provider works.
+- **Yukino providers** — `ds-openai` supplies chat and `ali-openai` supplies embeddings.
 
 ## Architecture
 
@@ -24,8 +23,10 @@ router → controller → service → dao → db
         (middleware: auth, error handling)
 ```
 
-The `ai/` module wraps LangChain (`ChatOpenAI`, `OpenAIEmbeddings`,
-`RecursiveCharacterTextSplitter`), and `rag/` implements ingestion and retrieval.
+The `ai/` module uses `@yukino.js/yukino/sdk` for chat, streaming, and automatic
+context compaction. The `rag/` module uses LangChain's `RecursiveCharacterTextSplitter`,
+`OpenAIEmbeddings` with `qwen3.7-text-embedding-flash`, and `MemoryVectorStore` for
+retrieval. Both providers come from `~/.yukino/config.yaml`.
 
 ## Getting started
 
@@ -33,7 +34,7 @@ Run from the repository root:
 
 ```sh
 pnpm install
-cp .env.example .env   # configure MySQL / Redis / OpenAI endpoints
+cp server/.env.example server/.env   # configure MySQL and Redis
 pnpm dev:server        # tsx watch src/main.ts
 ```
 
@@ -49,7 +50,7 @@ pnpm dev:server        # tsx watch src/main.ts
 ```
 server/
 ├── src/
-│   ├── ai/            # LangChain model wiring
+│   ├── ai/            # Yukino SDK chat and provider selection
 │   ├── rag/           # chunking, embedding, retrieval
 │   ├── controller/    # request handlers
 │   ├── service/       # business logic

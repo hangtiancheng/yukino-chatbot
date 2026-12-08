@@ -1,6 +1,6 @@
 # Yukino Chatbot
 
-> A full-stack AI chat application with **RAG-powered knowledge-base Q&A** — built on React 19 × Koa 3 × LangChain. Multi-user, multi-session, and streaming out of the box.
+> A full-stack AI chat application with **RAG-powered knowledge-base Q&A** built on React 19, Koa 3, and the Yukino SDK.
 
 ## Features
 
@@ -10,7 +10,7 @@
 - **Persistent storage** — users, sessions, and messages are stored in MySQL; full conversation context is restored on server restart
 - **Resilient caching** — Redis is preferred; the server automatically falls back to an in-process LRU cache when Redis is unavailable, so it runs with zero external dependencies
 - **i18n & theming** — Chinese / English locales, with light / dark / system theme options
-- **OpenAI-compatible endpoints** — both the chat model and the embedding model are configured via `baseURL`, so any OpenAI-compatible provider can be plugged in
+- **Yukino providers** — chat uses `ds-openai` and RAG embeddings use `ali-openai` from `~/.yukino/config.yaml`
 
 ## Tech Stack
 
@@ -18,7 +18,7 @@
 | -------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Frontend | React 19 · Vite 8 · TypeScript · Tailwind CSS 4 · TanStack Query / Form · Jotai · React Router 7 · i18next · Streamdown |
 | Backend  | Node.js · Koa 3 · @koa/router · TypeScript · Rollup · tsx                                                               |
-| AI       | LangChain · ChatOpenAI · OpenAIEmbeddings · MemoryVectorStore · RecursiveCharacterTextSplitter                          |
+| AI       | Yukino SDK for chat · LangChain for document splitting, embeddings, and vector search                                    |
 | Storage  | MySQL (Knex) · Redis (ioredis) · LRU cache fallback                                                                     |
 | Auth     | JWT (jsonwebtoken) · Zod request validation                                                                             |
 
@@ -78,11 +78,12 @@ flowchart LR
 
 ### Prerequisites
 
-- Node.js ≥ 20.19
-- pnpm ≥ 9
+- Node.js 22.19+ in the 22.x series, or Node.js 24+
+- pnpm 12
 - MySQL 8.x
 - Redis (optional — the server falls back to an in-memory LRU cache when unavailable)
-- An OpenAI-compatible LLM / embedding service
+- A built `yukino-code` checkout beside this repository for the `file:` dependency
+- `ds-openai` and `ali-openai` provider entries in `~/.yukino/config.yaml`
 
 ### 1. Install dependencies
 
@@ -97,7 +98,7 @@ cd server
 cp .env.example .env
 ```
 
-Edit `.env` as needed — at minimum, fill in the database and model service settings:
+Set the MySQL connection details in `server/.env`.
 
 ```dotenv
 # MySQL
@@ -106,17 +107,9 @@ MYSQL_PORT=3306
 MYSQL_USER=root
 MYSQL_PASSWORD=pass
 MYSQL_DB=yukino_chatbot
-
-# LLM (any OpenAI-compatible endpoint)
-OPENAI_MODE_NAME=qwen3
-OPENAI_BASE_URL=https://your-llm-endpoint/v1
-OPENAI_API_KEY=sk-xxx
-
-# Embeddings (required for RAG)
-EMBEDDING_MODEL=nomic-embed-text
-EMBEDDING_BASE_URL=https://your-embedding-endpoint/v1
-EMBEDDING_API_KEY=sk-xxx
 ```
+
+In `~/.yukino/config.yaml`, set `ds-openai` to use `protocol: openai-compat` with your chat model, endpoint, and API key. For RAG, configure the `ali-openai` endpoint and API key. The server requests `qwen3.7-text-embedding-flash` from that endpoint. The chat SDK uses the `ds-openai` context window and output limits for automatic compaction. MySQL stores the original conversation, and the SDK keeps its compacted context in memory while the server runs.
 
 > No manual schema setup required — the `users` / `sessions` / `messages` tables are created automatically on server startup.
 
@@ -147,9 +140,6 @@ cd server && pnpm start   # node dist/main.js
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DB`      | `127.0.0.1` / `6379` / — / `0` | Redis connection settings                                                |
 | `MYSQL_*`                                                        | —                              | MySQL connection settings (host / port / user / password / db / charset) |
 | `JWT_KEY` / `JWT_ISSUER` / `JWT_SUBJECT` / `JWT_EXPIRE_DURATION` | —                              | JWT signing key and expiration (hours)                                   |
-| `DOCS_DIR`                                                       | `./docs`                       | Global documents directory                                               |
-| `EMBEDDING_MODEL` / `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY`   | `nomic-embed-text`             | Embedding service settings                                               |
-| `OPENAI_MODE_NAME` / `OPENAI_BASE_URL` / `OPENAI_API_KEY`        | `qwen3`                        | Chat model settings                                                      |
 
 ## API Reference
 
@@ -176,7 +166,7 @@ The `model_type` field in request bodies accepts:
 
 1. After logging in, upload documents on the chat page (`.md` / `.txt` / `.json` supported). Files are renamed by CRC32 hash and stored under `uploads/<username>/`
 2. Switch the model to `openai-rag` when asking questions
-3. The server recursively splits the documents in that user's directory (chunk size 1000 / overlap 200), builds an in-memory vector store, retrieves the top-5 similar chunks, and injects them into the prompt before invoking the LLM
+3. LangChain splits that user's documents with a chunk size of 1000 and an overlap of 200. It embeds the chunks, stores them in `MemoryVectorStore`, and retrieves up to five matches by cosine similarity for the current prompt.
 
 > If no documents have been uploaded, `openai-rag` gracefully degrades to plain chat instead of failing.
 

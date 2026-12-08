@@ -1,114 +1,86 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MemoryVectorStore } from "@langchain/classic/vectorstores/memory";
-import { Document, type DocumentInterface } from "@langchain/core/documents";
-import type { Embeddings } from "@langchain/core/embeddings";
+import { Document } from "@langchain/core/documents";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
-import { getConfig, logger } from "../config";
+import { resolveAPIKey } from "@yukino.js/yukino";
+import { getYukinoProvider } from "../ai/providers";
+import { logger } from "../config";
 
-function createEmbeddings(): Embeddings {
-	const cfg = getConfig();
-	const { rag: ragConfig } = cfg;
+const CHUNK_SIZE = 1000;
+const CHUNK_OVERLAP = 200;
+const EMBEDDING_MODEL = "qwen3.7-text-embedding-flash";
+const EMBEDDING_BATCH_SIZE = 10;
+const RETRIEVAL_LIMIT = 5;
 
-	return new OpenAIEmbeddings({
-		configuration: {
-			baseURL: ragConfig.base_url,
+async function loadDocuments(docsPath: string): Promise<Document[]> {
+	const files = await readdir(docsPath, { withFileTypes: true }).catch(
+		(err) => {
+			if (err.code === "ENOENT") return [];
+			throw err;
 		},
-		model: ragConfig.embedding_model,
-		apiKey: ragConfig.api_key,
-		encodingFormat: "float",
-	});
-}
-
-export class DocumentLoader {
-	async loadAndSplit(docsPath: string): Promise<Document[]> {
-		const docs = this.loadFromDirectory(docsPath);
-		if (docs.length === 0) {
-			return [];
-		}
-		const splitter = new RecursiveCharacterTextSplitter({
-			chunkSize: 1000,
-			chunkOverlap: 200,
-		});
-		const splitDocs = await splitter.splitDocuments(docs);
-		return splitDocs;
-	}
-
-	loadFromDirectory(docsPath: string): Document[] {
-		const documents: Document[] = [];
-		if (!existsSync(docsPath)) {
-			logger.warn({ docsPath }, "Documents path not found");
-			return documents;
-		}
-		const files = readdirSync(docsPath);
-		for (const file of files) {
-			if ([".md", ".txt", ".json"].some((ext) => file.endsWith(ext))) {
-				const filepath = join(docsPath, file);
-				try {
-					const content = readFileSync(filepath, "utf-8");
-					documents.push(
-						new Document({
-							pageContent: content,
-							metadata: { source: filepath, file_name: file },
-						}),
-					);
-					logger.debug({ file }, "Loaded document");
-				} catch (err) {
-					logger.error({ file, err }, "Failed to load file");
-				}
-			}
-		}
-		return documents;
-	}
-}
-
-export class DocumentRetriever {
-	private vectorStore: MemoryVectorStore;
-
-	constructor(vectorStore: MemoryVectorStore) {
-		this.vectorStore = vectorStore;
-	}
-
-	async retrieveDocuments(query: string): Promise<DocumentInterface[]> {
-		const results = await this.vectorStore.similaritySearchWithScore(query, 5);
-		return results.map(([doc]) => doc);
-	}
-}
-
-export async function newDocumentRetriever(
-	username: string,
-): Promise<DocumentRetriever> {
-	const docsPath = join("uploads", username);
-	if (!existsSync(docsPath)) {
-		throw new Error(`Uploaded files not found for user ${username}`);
-	}
-
-	const loader = new DocumentLoader();
-	const docs = await loader.loadAndSplit(docsPath);
-	const vectorStore = await MemoryVectorStore.fromDocuments(
-		docs,
-		createEmbeddings(),
 	);
-	return new DocumentRetriever(vectorStore);
+	const documents: Document[] = [];
+	for (const file of files) {
+		if (!file.isFile() || !/\.(md|txt|json)$/.test(file.name)) continue;
+		const source = join(docsPath, file.name);
+		try {
+			const pageContent = await readFile(source, "utf8");
+			if (!pageContent.trim()) continue;
+			documents.push(
+				new Document({
+					pageContent,
+					metadata: { source, file_name: file.name },
+				}),
+			);
+		} catch (err) {
+			logger.error({ file: file.name, err }, "Failed to load file");
+		}
+	}
+	return documents;
+}
+
+export async function retrieveDocuments(
+	username: string,
+	query: string,
+): Promise<string[]> {
+	const documents = await loadDocuments(join("uploads", username));
+	if (documents.length === 0) return [];
+
+	const splitter = new RecursiveCharacterTextSplitter({
+		chunkSize: CHUNK_SIZE,
+		chunkOverlap: CHUNK_OVERLAP,
+	});
+	const chunks = await splitter.splitDocuments(documents);
+	if (chunks.length === 0) return [];
+
+	const provider = getYukinoProvider("ali-openai");
+	const embeddings = new OpenAIEmbeddings({
+		configuration: { baseURL: provider.base_url },
+		apiKey: resolveAPIKey(provider),
+		model: EMBEDDING_MODEL,
+		encodingFormat: "float",
+		batchSize: EMBEDDING_BATCH_SIZE,
+		stripNewLines: false,
+	});
+	const store = await MemoryVectorStore.fromDocuments(chunks, embeddings);
+	const matches = await store.similaritySearch(query, RETRIEVAL_LIMIT);
+	return matches.map(({ pageContent }) => pageContent);
 }
 
 export function buildRagPrompt(
 	userMessage: string,
-	docs: DocumentInterface[],
+	documents: string[],
 ): string {
-	if (docs.length === 0) return userMessage;
-
-	let contextText = "";
-	for (let i = 0; i < docs.length; i++) {
-		contextText += `[Document ${i + 1}]: ${docs[i].pageContent}\n\n`;
-	}
-
+	const context = documents
+		.map((document, index) => `[Document ${index + 1}]: ${document}`)
+		.join("\n\n");
 	return `
-Answer the user's question based on the following reference document. If the document does not contain the relevant information, please state that the information could not be found.
+Answer the user's question based on the following reference documents. If the documents do not contain the relevant information, please state that the information could not be found.
 
-Reference Document:
-${contextText}
+Reference Documents:
+${context}
 
 User Question: ${userMessage}
 

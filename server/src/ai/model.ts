@@ -1,11 +1,12 @@
-import { type BaseMessage, HumanMessage } from "@langchain/core/messages";
-import { ChatOpenAI } from "@langchain/openai";
-import { getConfig, logger } from "../config";
+import { OpenAICompatClient } from "@yukino.js/yukino";
 import {
-	buildRagPrompt,
-	type DocumentRetriever,
-	newDocumentRetriever,
-} from "../rag";
+	createAgentSession,
+	type ProviderConfig,
+	type SessionManager,
+} from "@yukino.js/yukino/sdk";
+import { logger } from "../config";
+import { buildRagPrompt, retrieveDocuments } from "../rag";
+import { getYukinoProvider } from "./providers";
 
 export enum ModelType {
 	OPENAI_MODEL = "openai",
@@ -15,129 +16,128 @@ export enum ModelType {
 export type StreamCallback = (chunk: string) => void;
 
 export interface AiModel {
-	response(messages: BaseMessage[]): Promise<string>;
-	responseStream(messages: BaseMessage[], cb: StreamCallback): Promise<string>;
-	getModelType(): string;
+	response(
+		context: SessionManager,
+		question: string,
+		cb?: StreamCallback,
+	): Promise<string>;
+	getModelType(): ModelType;
 }
 
-function createOpenAILlm(): ChatOpenAI {
-	const cfg = getConfig().openai;
-	return new ChatOpenAI({
-		model: cfg.mode_name,
+const SYSTEM_PROMPT = "You are a helpful conversational assistant.";
+
+class RagChatClient extends OpenAICompatClient {
+	constructor(
+		provider: ProviderConfig,
+		private readonly ragPrompt: string,
+	) {
+		super(provider, SYSTEM_PROMPT);
+	}
+
+	override stream(...args: Parameters<OpenAICompatClient["stream"]>) {
+		const [conversation, tools, signal, options] = args;
+		const messages = conversation.getMessages();
+		const latest = messages[messages.length - 1];
+		if (latest?.role !== "user" || !latest.userInput) {
+			return super.stream(...args);
+		}
+
+		// Augment the provider request without recording document excerpts in history.
+		const augmented = conversation.fork();
+		const augmentedMessages = augmented.getMessages();
+		augmentedMessages[augmentedMessages.length - 1].content = this.ragPrompt;
+		return super.stream(augmented, tools, signal, options);
+	}
+}
+
+async function runChat(
+	context: SessionManager,
+	question: string,
+	cb?: StreamCallback,
+	ragPrompt?: string,
+): Promise<string> {
+	const provider = getYukinoProvider("ds-openai");
+	if (provider.protocol !== "openai-compat") {
+		throw new Error(
+			"The ds-openai provider must use the openai-compat protocol",
+		);
+	}
+	const { session } = await createAgentSession({
+		sessionManager: context,
+		provider,
+		client:
+			ragPrompt === undefined
+				? undefined
+				: new RagChatClient(provider, ragPrompt),
+		systemPrompt: SYSTEM_PROMPT,
+		disabled: true,
+		tools: [],
+		config: { auto_compaction: true },
 	});
+	let runError: Error | undefined;
+	const unsubscribe = session.subscribe((event) => {
+		if (event.type === "stream_text") {
+			cb?.(event.payload.text);
+		} else if (event.type === "error") {
+			runError = event.payload.error;
+		}
+	});
+	try {
+		// Pass slash-prefixed chat as literal text instead of invoking SDK commands.
+		const input =
+			question.startsWith("/") || !question.trim()
+				? { text: "", attachments: [{ type: "text", text: question }] }
+				: question;
+		const result = await session.prompt(input);
+		if (result.status !== "completed") {
+			throw (
+				runError ??
+				new Error(`Yukino chat ${result.status}: ${result.stopReason}`)
+			);
+		}
+		return result.text;
+	} finally {
+		unsubscribe();
+		await session.dispose().catch((err) => {
+			logger.error({ err }, "Dispose Yukino session error");
+		});
+	}
 }
 
 export class OpenAIModel implements AiModel {
-	private llm: ChatOpenAI;
-
-	constructor() {
-		this.llm = createOpenAILlm();
-	}
-
 	getModelType(): ModelType {
 		return ModelType.OPENAI_MODEL;
 	}
 
-	async response(messages: BaseMessage[]): Promise<string> {
-		if (messages.length === 0) throw new Error("messages is empty");
-		const res = await this.llm.invoke(messages);
-		return typeof res.content === "string"
-			? res.content
-			: JSON.stringify(res.content);
-	}
-
-	async responseStream(
-		messages: BaseMessage[],
-		cb: StreamCallback,
+	response(
+		context: SessionManager,
+		question: string,
+		cb?: StreamCallback,
 	): Promise<string> {
-		if (messages.length === 0) throw new Error("messages is empty");
-		const stream = await this.llm.stream(messages);
-		let fullContent = "";
-		for await (const chunk of stream) {
-			const text = typeof chunk.content === "string" ? chunk.content : "";
-			if (text.length > 0) {
-				cb(text);
-				fullContent += text;
-			}
-		}
-		return fullContent;
-	}
-}
-
-async function ragEnhanceMessages(
-	messages: BaseMessage[],
-	username: string,
-): Promise<BaseMessage[]> {
-	let documentRetriever: DocumentRetriever;
-	try {
-		documentRetriever = await newDocumentRetriever(username);
-	} catch (err) {
-		logger.warn(
-			{ err },
-			"Create RAG queries error, user may not have uploaded any files",
-		);
-		return messages;
-	}
-
-	const lastMessage = messages[messages.length - 1];
-	const latestContent =
-		typeof lastMessage.content === "string" ? lastMessage.content : "";
-	try {
-		const docs = await documentRetriever.retrieveDocuments(latestContent);
-		if (docs.length === 0) return messages;
-		const ragPrompt = buildRagPrompt(latestContent, docs);
-		const newMessages = [...messages.slice(0, -1), new HumanMessage(ragPrompt)];
-		return newMessages;
-	} catch (err) {
-		logger.warn({ err }, "Retrieve documents error");
-		return messages;
+		return runChat(context, question, cb);
 	}
 }
 
 export class OpenAIRagModel implements AiModel {
-	private llm: ChatOpenAI;
-	private username: string;
-
-	constructor(username: string) {
-		this.llm = createOpenAILlm();
-		this.username = username;
-	}
+	constructor(private readonly username: string) {}
 
 	getModelType(): ModelType {
 		return ModelType.OPENAI_RAG_MODEL;
 	}
 
-	async response(messages: BaseMessage[]): Promise<string> {
-		if (messages.length === 0) throw new Error("messages is empty");
-		const enhanced = await ragEnhanceMessages(messages, this.username);
-		const res = await this.llm.invoke(enhanced);
-		return typeof res.content === "string"
-			? res.content
-			: JSON.stringify(res.content);
-	}
-
-	async responseStream(
-		messages: BaseMessage[],
-		cb: StreamCallback,
+	async response(
+		context: SessionManager,
+		question: string,
+		cb?: StreamCallback,
 	): Promise<string> {
-		if (messages.length === 0) throw new Error("messages is empty");
-		const enhanced = await ragEnhanceMessages(messages, this.username);
-		return this.doResponseStream(enhanced, cb);
-	}
-
-	private async doResponseStream(
-		messages: BaseMessage[],
-		cb: StreamCallback,
-	): Promise<string> {
-		const stream = await this.llm.stream(messages);
-		let fullContent = "";
-		for await (const chunk of stream) {
-			const text = typeof chunk.content === "string" ? chunk.content : "";
-			if (text.length > 0) {
-				cb(text);
-				fullContent += text;
-			}
-		}
-		return fullContent;
+		const documents = await retrieveDocuments(this.username, question).catch(
+			(err) => {
+				logger.warn({ err }, "Retrieve documents error");
+				return [];
+			},
+		);
+		const prompt =
+			documents.length > 0 ? buildRagPrompt(question, documents) : undefined;
+		return runChat(context, question, cb, prompt);
 	}
 }
