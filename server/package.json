@@ -9,6 +9,7 @@
 		"build": "rollup -c ./rollup.config.js",
 		"build:watch": "rollup -w -c ./rollup.config.js",
 		"start": "node dist/main.js",
+		"test": "node --import tsx --test",
 		"format": "biome format --write",
 		"check": "biome check --write"
 	},

@@ -26,7 +26,11 @@ export interface AiModel {
 
 const SYSTEM_PROMPT = "You are a helpful conversational assistant.";
 
+type ChatConversation = Parameters<OpenAICompatClient["stream"]>[0];
+
 class RagChatClient extends OpenAICompatClient {
+	private request?: { conversation: ChatConversation; inputId: string };
+
 	constructor(
 		provider: ProviderConfig,
 		private readonly ragPrompt: string,
@@ -38,14 +42,22 @@ class RagChatClient extends OpenAICompatClient {
 		const [conversation, tools, signal, options] = args;
 		const messages = conversation.getMessages();
 		const latest = messages[messages.length - 1];
-		if (latest?.role !== "user" || !latest.userInput) {
+		if (!this.request && latest?.role === "user" && latest.userInput) {
+			this.request = { conversation, inputId: latest.userInput.id };
+		}
+		if (this.request?.conversation !== conversation) {
 			return super.stream(...args);
 		}
 
+		const inputId = this.request.inputId;
+		const index = messages.findIndex(
+			(message) => message.userInput?.id === inputId,
+		);
+		if (index < 0) return super.stream(...args);
+
 		// Augment the provider request without recording document excerpts in history.
 		const augmented = conversation.fork();
-		const augmentedMessages = augmented.getMessages();
-		augmentedMessages[augmentedMessages.length - 1].content = this.ragPrompt;
+		augmented.getMessages()[index].content = this.ragPrompt;
 		return super.stream(augmented, tools, signal, options);
 	}
 }
@@ -75,8 +87,10 @@ async function runChat(
 		config: { auto_compaction: true },
 	});
 	let runError: Error | undefined;
+	let text = "";
 	const unsubscribe = session.subscribe((event) => {
 		if (event.type === "stream_text") {
+			text += event.payload.text;
 			cb?.(event.payload.text);
 		} else if (event.type === "error") {
 			runError = event.payload.error;
@@ -95,7 +109,7 @@ async function runChat(
 				new Error(`Yukino chat ${result.status}: ${result.stopReason}`)
 			);
 		}
-		return result.text;
+		return text || result.text;
 	} finally {
 		unsubscribe();
 		await session.dispose().catch((err) => {

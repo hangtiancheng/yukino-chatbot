@@ -56,12 +56,15 @@ export class AiAgent {
 				this.context = context;
 			}
 
+			const context = this.context;
+			const previousLeaf = context.leafId;
 			this.addMessage(userMessage, username, true, true);
 			let content: string;
 			try {
-				content = await model.response(this.context, userMessage, cb);
+				content = await model.response(context, userMessage, cb);
 			} catch (err) {
-				this.context = undefined;
+				context.selectActiveLeaf(previousLeaf);
+				context.append({ role: "user", content: userMessage });
 				throw err;
 			}
 			return this.addMessage(content, username, false, true);
