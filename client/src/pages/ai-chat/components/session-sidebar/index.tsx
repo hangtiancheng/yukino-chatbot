@@ -21,12 +21,12 @@ function SessionSidebar({
   const { t } = useTranslation();
 
   return (
-    <aside className="bg-background flex w-72 flex-col border-r">
+    <aside className="flex w-72 flex-col border-r bg-background">
       <div className="border-b p-4">
         <Button
           variant="outline"
           onClick={onCreateNewSession}
-          className="press-feedback h-10 w-full rounded-full shadow-sm"
+          className="h-10 w-full press-feedback rounded-full shadow-sm"
         >
           <Plus data-icon="inline-start" className="text-primary" />
           {t("chat.new_chat")}
@@ -42,7 +42,7 @@ function SessionSidebar({
               className={cn(
                 "mb-1 w-full rounded-full px-4 py-3 text-left text-sm transition-colors",
                 currentSessionId === session.id
-                  ? "bg-primary/10 text-primary font-medium"
+                  ? "bg-primary/10 font-medium text-primary"
                   : "hover:bg-accent",
               )}
             >

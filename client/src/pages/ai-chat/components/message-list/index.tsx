@@ -56,11 +56,11 @@ function MessageList({ messages, streamRef }: Props) {
   if (messages.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-        <div className="bg-primary/10 mb-6 flex size-20 items-center justify-center rounded-full">
-          <Sparkles className="text-primary size-10" />
+        <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-primary/10">
+          <Sparkles className="size-10 text-primary" />
         </div>
         <h2 className="mb-3 text-2xl font-normal">{t("chat.empty_title")}</h2>
-        <p className="text-muted-foreground max-w-md">{t("chat.empty_desc")}</p>
+        <p className="max-w-md text-muted-foreground">{t("chat.empty_desc")}</p>
       </div>
     );
   }

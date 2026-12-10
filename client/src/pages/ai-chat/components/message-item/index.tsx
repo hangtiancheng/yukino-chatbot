@@ -25,9 +25,9 @@ const MessageItem = memo(function MessageItem({ message, streamRef }: Props) {
         )}
       >
         {isUser ? (
-          <User className="text-primary-foreground size-5" />
+          <User className="size-5 text-primary-foreground" />
         ) : (
-          <Sparkles className="text-primary size-5" />
+          <Sparkles className="size-5 text-primary" />
         )}
       </div>
 
@@ -36,29 +36,29 @@ const MessageItem = memo(function MessageItem({ message, streamRef }: Props) {
           <span
             className={cn(
               "text-sm font-medium",
-              isUser ? "text-primary ml-auto" : "text-foreground",
+              isUser ? "ml-auto text-primary" : "text-foreground",
             )}
           >
             {isUser ? t("chat.you") : t("chat.ai")}
           </span>
 
           {message.status === "thinking" && (
-            <span className="text-primary text-xs">{t("chat.thinking")}</span>
+            <span className="text-xs text-primary">{t("chat.thinking")}</span>
           )}
         </div>
         <div
           className={cn(
             "inline-block max-w-full rounded-2xl px-4 py-3 wrap-break-word",
             isUser
-              ? "bg-primary text-primary-foreground text-left"
+              ? "bg-primary text-left text-primary-foreground"
               : "bg-muted text-foreground",
           )}
         >
           {message.status === "thinking" ? (
             <div className="flex items-center gap-1.5 py-1">
-              <span className="bg-muted-foreground/40 size-2 animate-bounce rounded-full [animation-delay:-0.3s]" />
-              <span className="bg-muted-foreground/40 size-2 animate-bounce rounded-full [animation-delay:-0.15s]" />
-              <span className="bg-muted-foreground/20 size-2 animate-bounce rounded-full" />
+              <span className="size-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:-0.3s]" />
+              <span className="size-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:-0.15s]" />
+              <span className="size-2 animate-bounce rounded-full bg-muted-foreground/20" />
             </div>
           ) : message.status === "streaming" ? (
             <StreamingMarkdown sourceRef={streamRef} />

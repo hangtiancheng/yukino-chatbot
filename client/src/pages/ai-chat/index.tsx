@@ -357,7 +357,7 @@ function AiChat() {
     useFileUpload();
 
   return (
-    <div className="bg-background flex h-screen overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-background">
       <SessionSidebar
         sessions={sessionList}
         currentSessionId={currentSessionId}
@@ -383,8 +383,8 @@ function AiChat() {
         <div className="flex-1 overflow-hidden">
           {currentMessages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-4">
-              <div className="bg-primary/10 flex size-16 items-center justify-center rounded-2xl">
-                <Sparkles className="text-primary size-8" />
+              <div className="flex size-16 items-center justify-center rounded-2xl bg-primary/10">
+                <Sparkles className="size-8 text-primary" />
               </div>
               <h2 className="text-2xl font-normal">{t("chat.how_can_help")}</h2>
               <p className="text-muted-foreground">

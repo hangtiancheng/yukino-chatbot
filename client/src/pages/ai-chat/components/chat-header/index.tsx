@@ -49,7 +49,7 @@ function ChatHeader({
   const navigate = useNavigate();
 
   return (
-    <header className="bg-background/70 flex items-center gap-4 border-b px-6 py-3 backdrop-blur-md">
+    <header className="flex items-center gap-4 border-b bg-background/70 px-6 py-3 backdrop-blur-md">
       <Button
         variant="ghost"
         size="sm"
@@ -78,7 +78,7 @@ function ChatHeader({
       </Button>
 
       <div className="ml-4 flex items-center gap-2">
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {t("chat.model")}:
         </span>
         <Select

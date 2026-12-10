@@ -32,9 +32,9 @@ function ChatInput({ loading, onSend }: Props) {
   };
 
   return (
-    <div className="bg-background border-t p-4">
+    <div className="border-t bg-background p-4">
       <div className="mx-auto max-w-3xl">
-        <div className="bg-muted focus-within:border-primary focus-within:bg-background relative flex items-center rounded-full border border-transparent transition-all">
+        <div className="relative flex items-center rounded-full border border-transparent bg-muted transition-all focus-within:border-primary focus-within:bg-background">
           <textarea
             ref={textareaRef}
             value={inputMessage}
@@ -43,19 +43,19 @@ function ChatInput({ loading, onSend }: Props) {
             placeholder={t("chat.input_placeholder")}
             disabled={loading}
             rows={1}
-            className="placeholder:text-muted-foreground max-h-30 flex-1 resize-none bg-transparent px-6 py-3 focus:outline-none disabled:opacity-50"
+            className="max-h-30 flex-1 resize-none bg-transparent px-6 py-3 placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
           />
           <Button
             size="icon"
             onClick={handleSend}
             disabled={inputMessage.trim().length === 0 || loading}
-            className="press-feedback mr-2 size-10 rounded-full"
+            className="mr-2 size-10 press-feedback rounded-full"
             aria-label={t("chat.send_hint")}
           >
             <Send />
           </Button>
         </div>
-        <p className="text-muted-foreground mt-2 text-center text-xs">
+        <p className="mt-2 text-center text-xs text-muted-foreground">
           {t("chat.send_hint")}
         </p>
       </div>

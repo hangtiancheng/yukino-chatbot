@@ -90,7 +90,7 @@ function Register() {
   ] as const;
 
   return (
-    <div className="bg-background flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background">
       <div className="absolute top-4 right-4 z-10">
         <SettingsBar />
       </div>
@@ -98,12 +98,12 @@ function Register() {
         <Card className="w-105 gap-0 shadow-none">
           <CardHeader className="pt-10 pb-2 text-center">
             <div className="mb-6 flex justify-center">
-              <div className="bg-primary/10 flex size-16 items-center justify-center rounded-full">
-                <UserPlus className="text-primary size-8" />
+              <div className="flex size-16 items-center justify-center rounded-full bg-primary/10">
+                <UserPlus className="size-8 text-primary" />
               </div>
             </div>
             <h2 className="text-2xl font-normal">{t("auth.register")}</h2>
-            <p className="text-muted-foreground mt-2 text-sm">
+            <p className="mt-2 text-sm text-muted-foreground">
               {t("auth.register_for")}
             </p>
           </CardHeader>
@@ -147,13 +147,13 @@ function Register() {
                 <div className="flex items-center justify-between pt-4">
                   <Link
                     to="/login"
-                    className="text-primary text-sm font-medium hover:opacity-80"
+                    className="text-sm font-medium text-primary hover:opacity-80"
                   >
                     {t("auth.has_account")}
                   </Link>
                   <Button
                     type="submit"
-                    className="press-feedback h-10 px-6"
+                    className="h-10 press-feedback px-6"
                     disabled={registerMutation.isPending}
                   >
                     {registerMutation.isPending
