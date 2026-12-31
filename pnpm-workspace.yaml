@@ -1,0 +1,14 @@
+packages:
+  - client
+  - server
+
+allowBuilds:
+  '@mongodb-js/zstd': true
+  better-sqlite3: true
+  esbuild: true
+  msw: true
+  node-liblzma: true
+  protobufjs: true
+  sharp: true
+
+minimumReleaseAge: 0

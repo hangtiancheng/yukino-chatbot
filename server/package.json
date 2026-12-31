@@ -1,0 +1,79 @@
+{
+	"$schema": "https://json.schemastore.org/package.json",
+	"name": "server",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Koa API for Yukino sessions, MySQL history and document retrieval.",
+	"license": "MIT",
+	"author": "hangtiancheng (https://github.com/hangtiancheng)",
+	"homepage": "https://github.com/hangtiancheng/yukino-chatbot#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hangtiancheng/yukino-chatbot.git",
+		"directory": "server"
+	},
+	"bugs": {
+		"url": "https://github.com/hangtiancheng/yukino-chatbot/issues"
+	},
+	"keywords": [
+		"yukino",
+		"chatbot",
+		"rag",
+		"sse",
+		"koa",
+		"mysql"
+	],
+	"type": "module",
+	"engines": {
+		"node": ">=24",
+		"pnpm": ">=12"
+	},
+	"main": "./dist/main.js",
+	"scripts": {
+		"dev": "tsx watch src/main.ts",
+		"build": "rollup -c rollup.config.ts",
+		"build:watch": "rollup -cw rollup.config.ts",
+		"start": "node dist/main.js",
+		"test": "node --import tsx --test test/*.test.ts",
+		"test:integration": "node --import tsx --test test/mysql.integration.ts",
+		"typecheck": "tsc --noEmit",
+		"format": "biome format --write src test *.ts *.json",
+		"format:check": "biome format src test *.ts *.json",
+		"lint": "biome check src test *.ts *.json",
+		"lint:fix": "biome check --write src test *.ts *.json",
+		"check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+	},
+	"dependencies": {
+		"@koa/bodyparser": "^6.1.0",
+		"@koa/multer": "^4.0.0",
+		"@koa/router": "^15.7.0",
+		"@langchain/classic": "^1.0.52",
+		"@langchain/core": "^1.2.17",
+		"@langchain/openai": "^1.6.2",
+		"@langchain/textsplitters": "^1.0.2",
+		"@yukino.js/yukino": "file:../../yukino-code/packages/yukino",
+		"dotenv": "^17.4.2",
+		"ioredis": "^5.11.1",
+		"jsonwebtoken": "^9.0.3",
+		"knex": "^3.3.0",
+		"koa": "^3.2.1",
+		"lru-cache": "^11.5.3",
+		"multer": "^2.4.0",
+		"mysql2": "^3.24.5",
+		"pino": "^10.4.0",
+		"zod": "^4.6.5"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.15",
+		"@rollup/plugin-node-resolve": "^16.0.3",
+		"@rollup/plugin-typescript": "^12.3.0",
+		"@types/jsonwebtoken": "^9.0.10",
+		"@types/koa": "^3.0.3",
+		"@types/koa__multer": "^2.0.8",
+		"@types/node": "^24.19.2",
+		"rollup": "^4.64.3",
+		"tslib": "^2.8.1",
+		"tsx": "^4.23.15",
+		"typescript": "^5.9.3"
+	}
+}

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "yukino-chatbot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-user Yukino chat with streamed answers and retrieval from private documents.",
+  "license": "MIT",
+  "author": "hangtiancheng (https://github.com/hangtiancheng)",
+  "homepage": "https://github.com/hangtiancheng/yukino-chatbot#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hangtiancheng/yukino-chatbot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hangtiancheng/yukino-chatbot/issues"
+  },
+  "keywords": [
+    "yukino",
+    "chatbot",
+    "rag",
+    "sse",
+    "typescript"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=12"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "dev": "concurrently --kill-others --names client,server \"pnpm dev:client\" \"pnpm dev:server\"",
+    "start": "pnpm --filter server start",
+    "preview": "pnpm --filter client preview",
+    "test:integration": "pnpm --filter server test:integration",
+    "dev:client": "pnpm --filter client run dev",
+    "dev:server": "pnpm --filter server run dev",
+    "build": "pnpm -r --parallel run build",
+    "build:client": "pnpm --filter client run build",
+    "build:server": "pnpm --filter server run build",
+    "typecheck": "pnpm -r --parallel run typecheck",
+    "typecheck:client": "pnpm --filter client run typecheck",
+    "typecheck:server": "pnpm --filter server run typecheck",
+    "lint": "pnpm -r --parallel run lint",
+    "lint:client": "pnpm --filter client run lint",
+    "lint:server": "pnpm --filter server run lint",
+    "lint:fix": "pnpm -r --parallel run lint:fix",
+    "lint:fix:client": "pnpm --filter client run lint:fix",
+    "lint:fix:server": "pnpm --filter server run lint:fix",
+    "format": "pnpm -r --parallel run format",
+    "format:client": "pnpm --filter client run format",
+    "format:server": "pnpm --filter server run format",
+    "format:check": "pnpm -r --parallel run format:check",
+    "format:check:client": "pnpm --filter client run format:check",
+    "format:check:server": "pnpm --filter server run format:check",
+    "test": "pnpm -r --parallel run test",
+    "test:client": "pnpm --filter client run test",
+    "test:server": "pnpm --filter server run test",
+    "check:client": "pnpm --filter client run check",
+    "check:server": "pnpm --filter server run check",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "check:fix": "pnpm lint:fix && pnpm format && pnpm check",
+    "verify": "pnpm check",
+    "fix": "pnpm check:fix",
+    "fmt": "pnpm format",
+    "type": "pnpm typecheck",
+    "dev:web": "pnpm dev:client",
+    "dev:api": "pnpm dev:server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}
